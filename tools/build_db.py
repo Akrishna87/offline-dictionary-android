@@ -65,6 +65,23 @@ def clean(text):
 
 # --- WordNet ---------------------------------------------------------------
 
+def split_gloss(gloss):
+    """Splits 'definition; "example"; "example"- Author' into ([definition parts], [examples])."""
+    # Semicolons inside quotes don't separate, unless a quote is missing and we can't tell what is inside.
+    parts = re.findall(r'(?:"[^"]*"|[^;"])+', gloss) if gloss.count('"') % 2 == 0 else gloss.split(";")
+    definition, examples = [], []
+    for c in (c.strip() for c in parts):
+        m = re.fullmatch(r'([^"]+)[:,]\s*("[^"]*")', c)  # 'definition: "example"', sometimes with a comma
+        if m:
+            definition.append(m[1])
+            c = m[2]
+        if c.startswith('"'):
+            examples.append(clean(re.sub(r'"\s*-+\s*', " - ", c.strip('"'))).replace('"', ""))
+        elif c:
+            definition.append(c)
+    return definition, examples
+
+
 def wordnet(cache):
     """Yields Rows and fills wordnet.forms / wordnet.common.
 
@@ -91,12 +108,7 @@ def wordnet(cache):
                 sym, off, pos, st = parts[i + 1:i + 5]
                 ptrs.append((sym, (file_of[pos], off), st))
                 i += 4
-            definition, examples = [], []
-            for c in (c.strip() for c in gloss.split(";")):
-                if c.startswith('"'):
-                    examples.append(c.strip('"'))
-                elif c:
-                    definition.append(c)
+            definition, examples = split_gloss(gloss)
             synsets[(fname, parts[0])] = dict(
                 type=parts[2], lemmas=lemmas, ptrs=ptrs,
                 text="; ".join(definition), example=" / ".join(examples))
@@ -226,7 +238,7 @@ def cmudict(cache):
         w, _, ph = line.strip().partition(" ")
         if not w or re.search(r"\(\d+\)$", w):
             continue  # first pronunciation only
-        prons[w] = to_ipa(ph.split())
+        prons[w] = to_ipa(ph.split("#")[0].split())  # "#" starts a comment
     return prons
 
 
