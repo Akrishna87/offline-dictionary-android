@@ -6,6 +6,8 @@ import android.os.Looper
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -90,10 +92,9 @@ class Speaker(context: Context) {
         parts.forEachIndexed { i, text ->
             val id = "read-$batch-$i"
             if (i == parts.lastIndex) lastId = id
-            tts.speak(text, if (i == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD, null, id)
+            speaking = tts.speak(text, if (i == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD, null, id) == TextToSpeech.SUCCESS
             if (i != parts.lastIndex) tts.playSilentUtterance(PAUSE_MS, TextToSpeech.QUEUE_ADD, "$id-pause")
         }
-        speaking = true
     }
 
     fun say(text: String) = say(listOf(text))
@@ -205,7 +206,7 @@ fun ReadAloudDialog(onRead: (Set<ReadPart>) -> Unit, onDismiss: () -> Unit) {
         onDismissRequest = onDismiss,
         title = { Text("Read aloud") },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(
                     "Choose what to hear. Hidden sources are skipped.",
                     style = MaterialTheme.typography.bodyMedium,

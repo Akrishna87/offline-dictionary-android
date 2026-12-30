@@ -40,7 +40,8 @@ Open the [latest build](../../releases/tag/latest), download
 allow installing from your browser; allow it, then tap **Install**. Play
 Protect may warn that the app isn't from the Play Store: tap **More details →
 Install anyway**. Requires Android 8.0 or newer. Newer builds install over
-older ones and keep your saved words.
+older ones and keep your saved words. If Android backup is on, your shelves,
+notes and reading progress are included in it (the phone does this, not the app).
 
 ## How it's built
 

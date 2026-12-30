@@ -26,9 +26,10 @@ class MainActivity : ComponentActivity() {
 
     /** "Define" from another app's text-selection menu. */
     private fun handle(intent: Intent?) {
-        val text = intent?.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString()
-        if (!text.isNullOrBlank()) {
-            viewModel.onQueryChange(text.trim())
+        // The selection can be a whole page, or carry punctuation ("word,").
+        val text = intent?.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.trim()?.take(100)?.trim { !it.isLetterOrDigit() }?.toString()
+        if (!text.isNullOrEmpty()) {
+            viewModel.onQueryChange(text)
             viewModel.open(text)
         }
     }

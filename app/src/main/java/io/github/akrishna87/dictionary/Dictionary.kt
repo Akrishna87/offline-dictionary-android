@@ -82,8 +82,10 @@ class DictionaryRepository(private val context: Context) {
         if (q.length < 2) return@withContext emptyList()
         val first = q.substring(0, 1)
         val scored = ArrayList<Triple<Int, Int, String>>()
+        // Arguments are bound as text, and SQLite never finds a number equal to or above a text, so cast them.
         db.rawQuery(
-            "SELECT word, lc, common FROM words WHERE lc >= ? AND lc < ? AND length(lc) BETWEEN ? AND ?",
+            "SELECT word, lc, common FROM words WHERE lc >= ? AND lc < ? " +
+                "AND length(lc) BETWEEN CAST(? AS INTEGER) AND CAST(? AS INTEGER)",
             arrayOf(first, first + '￿', (q.length - 2).toString(), (q.length + 2).toString()),
         ).use { c ->
             while (c.moveToNext()) {
@@ -181,7 +183,7 @@ class DictionaryRepository(private val context: Context) {
     companion object {
         private const val DB_NAME = "dictionary.db"
 
-        fun normalize(s: String) = s.trim().lowercase().replace(Regex("\\s+"), " ")
+        fun normalize(s: String) = s.trim().lowercase().replace('’', '\'').replace(Regex("\\s+"), " ")
 
         /** Levenshtein distance, giving up (returning max+1) once it must exceed [max]. */
         fun editDistance(a: String, b: String, max: Int): Int {

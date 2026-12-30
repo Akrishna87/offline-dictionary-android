@@ -63,6 +63,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -82,7 +83,7 @@ import java.util.Locale
 
 @Composable
 fun DictionaryApp(vm: DictionaryViewModel) {
-    var tab by remember { mutableIntStateOf(0) }
+    var tab by rememberSaveable { mutableIntStateOf(0) } // kept when the phone is rotated
     val detail = vm.detail
 
     BackHandler(enabled = detail != null) { vm.close() }
@@ -108,11 +109,25 @@ fun DictionaryApp(vm: DictionaryViewModel) {
     ) { padding ->
         Box(Modifier.padding(padding).fillMaxSize()) {
             when {
+                vm.unavailable -> Unavailable(onRetry = vm::retry)
                 detail != null -> DetailScreen(vm, detail)
                 tab == 0 -> SearchScreen(vm)
                 else -> LibraryScreen(vm)
             }
         }
+    }
+}
+
+@Composable
+private fun Unavailable(onRetry: () -> Unit) {
+    Column(Modifier.fillMaxSize().padding(32.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text("The dictionary couldn't be opened", style = MaterialTheme.typography.titleLarge)
+        Text(
+            "It needs about 110 MB of free space on the phone. Free some up, then try again.",
+            Modifier.padding(vertical = 12.dp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        TextButton(onClick = onRetry) { Text("Try again") }
     }
 }
 

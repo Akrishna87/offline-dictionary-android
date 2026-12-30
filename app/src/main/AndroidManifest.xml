@@ -3,7 +3,17 @@
 
     <!-- No permissions on purpose: the whole dictionary is inside the app, so it never goes online. -->
 
+    <!-- Android 11+ hides other apps by default; without this the text-to-speech engine can't be found. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
+
+    <!-- Backups hold only the user's own data; the 100 MB of copied databases would exceed the 25 MB limit. -->
     <application
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher"

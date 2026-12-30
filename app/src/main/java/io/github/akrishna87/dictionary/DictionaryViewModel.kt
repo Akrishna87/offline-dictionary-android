@@ -1,6 +1,7 @@
 package io.github.akrishna87.dictionary
 
 import android.app.Application
+import android.database.sqlite.SQLiteException
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -9,6 +10,7 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.io.IOException
 import java.time.LocalDate
 
 sealed interface Detail {
@@ -60,13 +62,37 @@ class DictionaryViewModel(app: Application) : AndroidViewModel(app) {
     var hiddenSources by mutableStateOf<Set<Source>>(emptySet())
         private set
 
+    /** The dictionary couldn't be unpacked or opened, usually because the phone is out of space. */
+    var unavailable by mutableStateOf(false)
+        private set
+
     private var searchJob: Job? = null
+    private var openJob: Job? = null
 
     init {
         viewModelScope.launch { books = bookRepo.books() }
-        viewModelScope.launch {
-            wordOfTheDay = runCatching { repo.wordOfTheDay(LocalDate.now().toEpochDay()) }.getOrNull()
-        }
+        load()
+    }
+
+    private fun load() {
+        viewModelScope.launch { wordOfTheDay = guarded { repo.wordOfTheDay(LocalDate.now().toEpochDay()) } }
+    }
+
+    fun retry() {
+        unavailable = false
+        detail = null
+        load()
+    }
+
+    /** Runs a dictionary query; if the database can't be opened, sets [unavailable] instead of crashing. */
+    private suspend fun <T> guarded(query: suspend () -> T): T? = try {
+        query()
+    } catch (e: IOException) {
+        unavailable = true
+        null
+    } catch (e: SQLiteException) {
+        unavailable = true
+        null
     }
 
     fun onQueryChange(text: String) {
@@ -74,16 +100,17 @@ class DictionaryViewModel(app: Application) : AndroidViewModel(app) {
         searchJob?.cancel()
         searchJob = viewModelScope.launch {
             delay(60) // lets fast typing settle; each keystroke would otherwise run a query
-            suggestions = repo.prefix(text)
+            suggestions = guarded { repo.prefix(text) }.orEmpty()
         }
     }
 
     fun open(word: String) {
+        openJob?.cancel() // a slower, earlier lookup must not replace this one
         detail = Detail.Loading
-        viewModelScope.launch {
-            val entry = repo.lookup(word)
+        openJob = viewModelScope.launch {
+            val entry = guarded { repo.lookup(word) }
             if (entry == null) {
-                detail = Detail.Missing(word.trim(), repo.similar(word))
+                detail = Detail.Missing(word.trim(), guarded { repo.similar(word) }.orEmpty())
             } else {
                 detail = Detail.Found(entry)
                 history = user.addHistory(entry.word)
@@ -99,10 +126,11 @@ class DictionaryViewModel(app: Application) : AndroidViewModel(app) {
         val guesses = heard.map { it.trim().trimEnd('.', '!', '?', ',').trim() }.filter { it.isNotEmpty() }
         if (guesses.isEmpty()) return
         onQueryChange(guesses.first())
+        openJob?.cancel()
         detail = Detail.Loading
-        viewModelScope.launch {
+        openJob = viewModelScope.launch {
             val candidates = guesses.flatMap { listOf(it, it.substringBefore(' ')) }.distinct()
-            val word = candidates.firstOrNull { repo.lookup(it) != null } ?: guesses.first()
+            val word = candidates.firstOrNull { guarded { repo.lookup(it) } != null } ?: guesses.first()
             onQueryChange(word)
             open(word)
         }
@@ -113,10 +141,11 @@ class DictionaryViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun openRandom() {
-        viewModelScope.launch { repo.randomWord()?.let { open(it) } }
+        viewModelScope.launch { guarded { repo.randomWord() }?.let { open(it) } }
     }
 
     fun close() {
+        openJob?.cancel() // or a lookup still running would reopen the page
         detail = null
     }
 
@@ -173,9 +202,9 @@ class DictionaryViewModel(app: Application) : AndroidViewModel(app) {
 
     suspend fun paragraphs(bookId: Int, chapter: Int) = bookRepo.paragraphs(bookId, chapter)
 
-    suspend fun preview(word: String) = repo.lookup(word)
+    suspend fun preview(word: String) = guarded { repo.lookup(word) }
 
-    suspend fun lettersPage(letter: String, offset: Int, limit: Int) = repo.page(letter, offset, limit)
+    suspend fun lettersPage(letter: String, offset: Int, limit: Int) = guarded { repo.page(letter, offset, limit) }.orEmpty()
 
     fun toggleSource(source: Source) {
         hiddenSources = if (source in hiddenSources) hiddenSources - source else hiddenSources + source

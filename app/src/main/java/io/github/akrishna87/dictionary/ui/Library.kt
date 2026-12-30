@@ -2,6 +2,8 @@ package io.github.akrishna87.dictionary.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -388,7 +390,7 @@ private fun ReviewPage(vm: DictionaryViewModel) {
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 onClick = { revealed = true },
             ) {
-                Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(word, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Black)
                     entry?.pronunciation?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     Spacer(Modifier.height(24.dp))
