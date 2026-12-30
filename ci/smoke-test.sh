@@ -72,7 +72,8 @@ print((int(m[1])+int(m[3]))//2,(int(m[2])+int(m[4]))//2)")
 wait_for "Choose what to hear" 10 # nothing is read until the user picks parts and taps Read
 wait_for "Example sentences" 5
 shot 3b-read-aloud
-tap_text "Cancel"
+tap_exact "Read" 0
+wait_for "Stop reading" 15 # only shown once the text-to-speech engine has been found and is talking
 wait_for "good luck in making unexpected" 10
 
 adb shell input keyevent KEYCODE_BACK # back to the search screen (a second back would leave the app)
@@ -128,4 +129,10 @@ wait_for "Pick a letter" 10
 tap_text "Z"
 wait_for "words\|Browsing" 10
 shot 9-browse
+
+# A misspelling sent from another app's "Define" menu, with punctuation around it, gets suggestions.
+adb shell am start -n "$PKG/.MainActivity" -a android.intent.action.PROCESS_TEXT -t text/plain --es android.intent.extra.PROCESS_TEXT "hapinness,"
+wait_for "Did you mean" 10
+wait_for "happiness" 5
+shot 10-did-you-mean
 echo "smoke test passed"
