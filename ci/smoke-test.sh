@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
 # Installs the APK on a running emulator, searches for words, and fails if the
 # dictionary doesn't answer. Screenshots go to the output folder.
+# Given the previous build too, first checks that this one installs over it and keeps the user's data.
+# Given one signed with only the old public key too, checks that it can't replace this one.
+# Usage: smoke-test.sh <apk> <output dir> [previous apk] [old key apk]
 set -euo pipefail
 APK=$1
 OUT=$2
+PREVIOUS=${3:-}
+OLD_KEY=${4:-}
 PKG=io.github.akrishna87.dictionary
 mkdir -p "$OUT"
-
-adb install -r "$APK"
-adb shell am start -n "$PKG/.MainActivity"
-sleep 8 # first launch copies the database out of the APK
 
 ui() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null && adb exec-out cat /sdcard/ui.xml; }
 shot() { adb exec-out screencap -p > "$OUT/$1.png"; }
@@ -50,6 +51,28 @@ submit_search() { # text to wait for: press Enter, retrying if the key press was
   done
   wait_for "$1" 1
 }
+
+if [ -f "$PREVIOUS" ]; then
+  adb install "$PREVIOUS"
+  adb shell am start -n "$PKG/.MainActivity" -a android.intent.action.PROCESS_TEXT -t text/plain --es android.intent.extra.PROCESS_TEXT "serendipity"
+  wait_for "good luck in making unexpected" 40 # opening a word adds it to the recent words
+  adb install -r "$APK" || { echo "FAIL: this build doesn't install over the published one"; exit 1; }
+  adb shell am start -n "$PKG/.MainActivity"
+  wait_for "WORD OF THE DAY" 40
+  wait_for "serendipity" 5
+  shot 0-updated
+  if [ -f "$OLD_KEY" ]; then
+    said=$(adb install -r "$OLD_KEY" 2>&1) && { echo "FAIL: an APK signed with the old public key still installs over this one"; exit 1; }
+    grep -q INSTALL_FAILED_UPDATE_INCOMPATIBLE <<< "$said" || { echo "FAIL: the old-key APK was refused for another reason: $said"; exit 1; }
+    echo "refuses an update signed with the old public key"
+  fi
+  adb uninstall "$PKG"
+  echo "updates the published build and keeps its data"
+fi
+
+adb install -r "$APK"
+adb shell am start -n "$PKG/.MainActivity"
+sleep 8 # first launch copies the database out of the APK
 
 wait_for "Search the dictionary" 30
 shot 1-home

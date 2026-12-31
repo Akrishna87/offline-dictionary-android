@@ -80,8 +80,15 @@ Locally: `python3 tools/build_db.py` and `python3 tools/build_books.py`, then `.
 `ANDROID_HOME` pointing at an Android SDK (or open the folder in Android
 Studio).
 
-`signing/sideload.keystore` is committed on purpose so every build installs as
-an update over the last. It is public, so only install builds from this
-repository's releases. Supply your own key with the `SIGNING_KEYSTORE`,
-`SIGNING_STORE_PASSWORD`, `SIGNING_KEY_ALIAS` and `SIGNING_KEY_PASSWORD`
-environment variables if you publish the app more widely.
+### Signing
+
+Android takes an update only from the key that signed the installed app. `signing/sideload.keystore`
+is public, so published builds are signed with a private key, `signing/release.p12`, which is locked
+with the `RELEASE_KEY_PASSWORD` repository secret. `signing/rotation.lineage` tells phones that it took
+over from the old key, so installed copies update in place and Android 9+ then refuses the old key.
+Android 8 only knows the old one.
+
+To set it up once, add the secret (at least 20 characters, and keep a copy in a password manager: without
+it no more updates can be made), then run the
+[Signing key](https://github.com/Akrishna87/offline-dictionary-android/actions/workflows/signing-key.yml)
+workflow. Until then, builds use the old key.
