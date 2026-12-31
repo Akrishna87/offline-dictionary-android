@@ -131,9 +131,14 @@ shot 6-library
 wait_for "Books" 5
 tap_text "See all"
 wait_for "public-domain classics" 10
-tap_text "Find a title"
-adb shell input text "pride"
-sleep 1
+for _ in 1 2 3; do # typing is dropped if the field isn't focused yet, so try again while it is still empty
+  ui | grep -q "Find a title" || break
+  tap_text "Find a title"
+  sleep 1
+  adb shell input text "pride"
+  sleep 2
+done
+wait_for "Pride and Prejudice" 10
 tap_text "Pride and Prejudice"
 wait_for "Back to library" 20
 wait_for "universally acknowledged" 20 # the book opens on Chapter 1, not on front matter
